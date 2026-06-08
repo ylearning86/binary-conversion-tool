@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>名前を 0 と 1 に変換してみよう</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --accent: #38bdf8;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --one: #38bdf8;
+      --zero: #475569;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 760px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      margin-bottom: 4px;
+    }
+
+    p.lead {
+      color: var(--muted);
+      margin-top: 0;
+    }
+
+    .input-area {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 20px;
+      margin: 20px 0;
+    }
+
+    label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      font-size: 1.4rem;
+      padding: 12px 14px;
+      border: 2px solid var(--accent);
+      border-radius: 10px;
+      background: #0b1220;
+      color: var(--text);
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35);
+    }
+
+    .hint {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 8px;
+    }
+
+    .result {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .char-card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .char-head {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .char {
+      font-size: 1.8rem;
+      font-weight: bold;
+      color: var(--accent);
+    }
+
+    .code {
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .bits {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-family: "Consolas", "Menlo", monospace;
+    }
+
+    .bit {
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      font-size: 1.1rem;
+      font-weight: bold;
+    }
+
+    .bit.one { background: var(--one); color: #0b1220; }
+    .bit.zero { background: var(--zero); color: var(--muted); }
+
+    .byte-gap { width: 10px; }
+
+    .empty {
+      color: var(--muted);
+      text-align: center;
+      padding: 30px 0;
+    }
+
+    footer {
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 24px;
+      text-align: center;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>名前を 0 と 1 に変換してみよう</h1>
+    <p class="lead">コンピュータは文字も、最終的にはすべて 0 と 1 で表しています。下に名前を入力してみよう。</p>
+
+    <div class="input-area">
+      <label for="name">名前を入力（アルファベット・ひらがな・漢字 OK）</label>
+      <input type="text" id="name" placeholder="例：Aoi / あおい / 葵" autocomplete="off" autofocus />
+      <p class="hint">1 文字 = 8 個の 0 と 1（＝1 バイト）で表されます。日本語の文字は複数バイトになります。</p>
+    </div>
+
+    <div id="result" class="result"></div>
+
+    <footer>
+      青いマス = 1 ／ 灰色のマス = 0<br />
+      アルファベットは ASCII、日本語は UTF-8 というルールで数字に変換しています。
+    </footer>
+  </div>
+
+  <script>
+    const input = document.getElementById("name");
+    const result = document.getElementById("result");
+    const encoder = new TextEncoder(); // 文字を UTF-8 のバイト列に変換する
+
+    // 1 バイト(0-255)を 8 桁の 2 進数の文字列にする（例: 65 -> "01000001"）
+    function toBinary(byte) {
+      return byte.toString(2).padStart(8, "0");
+    }
+
+    // 8 個のビットを青(1)・灰(0)のマスとして描く
+    function renderBits(byteList) {
+      const bits = document.createElement("div");
+      bits.className = "bits";
+      byteList.forEach((byte, index) => {
+        // バイトの区切りに少し隙間を入れて見やすくする
+        if (index > 0) {
+          const gap = document.createElement("div");
+          gap.className = "byte-gap";
+          bits.appendChild(gap);
+        }
+        for (const bit of toBinary(byte)) {
+          const cell = document.createElement("div");
+          cell.className = "bit " + (bit === "1" ? "one" : "zero");
+          cell.textContent = bit;
+          bits.appendChild(cell);
+        }
+      });
+      return bits;
+    }
+
+    function render() {
+      const text = input.value;
+      result.innerHTML = "";
+
+      if (text.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "ここに、入力した名前が 0 と 1 で表示されます。";
+        result.appendChild(empty);
+        return;
+      }
+
+      // 文字ごとに 1 枚のカードを作る
+      for (const char of text) {
+        const bytes = Array.from(encoder.encode(char)); // この 1 文字の UTF-8 バイト列
+        const codePoint = char.codePointAt(0);
+
+        const card = document.createElement("div");
+        card.className = "char-card";
+
+        const head = document.createElement("div");
+        head.className = "char-head";
+
+        const charEl = document.createElement("span");
+        charEl.className = "char";
+        charEl.textContent = char;
+
+        const codeEl = document.createElement("span");
+        codeEl.className = "code";
+        const byteText = bytes.join(", ");
+        codeEl.textContent = `文字コード: ${codePoint} ／ バイト: ${byteText}`;
+
+        head.appendChild(charEl);
+        head.appendChild(codeEl);
+
+        card.appendChild(head);
+        card.appendChild(renderBits(bytes));
+        result.appendChild(card);
+      }
+    }
+
+    input.addEventListener("input", render);
+    render(); // 最初の表示
+  </script>
+</body>
+</html>
